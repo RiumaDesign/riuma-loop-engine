@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Riuma Seamless Video & Audio Loop Engine</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon">🔄</div>
+        <div>
+          <h1>Riuma Seamless Loop Engine</h1>
+          <p>Continuous Video & Audio Ambience Synthesizer</p>
+        </div>
+      </div>
+      <div class="hw-badge" id="hwBadge">
+        <span class="hw-dot"></span>
+        <span id="hwText">Detecting Hardware...</span>
+      </div>
+    </header>
+
+    <!-- Layout Grid -->
+    <div class="layout-grid">
+      <!-- Left Column: Video Preview & Analysis -->
+      <div class="main-column">
+        <!-- Upload & Dropzone Card -->
+        <div class="card">
+          <div class="card-title">📁 Input Video Source</div>
+          <div class="dropzone" id="dropzone">
+            <div class="dropzone-icon">📥</div>
+            <div class="dropzone-text" id="dropzoneText">Drag & drop video MP4 di sini atau klik untuk browse</div>
+            <div class="dropzone-sub">Mendukung MP4, MOV, MKV, WebM dengan audio stereo</div>
+            <input type="file" id="fileInput" accept="video/*" style="display: none;">
+          </div>
+          
+          <div class="sample-bar">
+            <span>Atau gunakan sampel sintetis:</span>
+            <button class="sample-btn" onclick="loadSample('rain')">🌧️ Rain Ambience</button>
+            <button class="sample-btn" onclick="loadSample('fireplace')">🔥 Fireplace</button>
+            <button class="sample-btn" onclick="loadSample('bedroom')">🛏️ Cozy Bedroom</button>
+            <button class="sample-btn" onclick="loadSample('ocean')">🌊 Ocean Waves</button>
+            <button class="sample-btn" onclick="loadSample('clouds')">☁️ Moving Clouds</button>
+          </div>
+        </div>
+
+        <!-- Video Player & A/B Comparison -->
+        <div class="card">
+          <div class="card-title">🎬 Video & Transition Preview</div>
+          
+          <div class="ab-switcher" id="abSwitcher" style="display: none;">
+            <button class="ab-btn active" id="btnModeSeamless" onclick="switchPreview('seamless')">✨ Seamless Loop (Continuous)</button>
+            <button class="ab-btn" id="btnModeRaw" onclick="switchPreview('raw')">⚡ Original Raw Cut (Hard Cut)</button>
+          </div>
+
+          <div class="preview-container">
+            <video id="videoPlayer" controls loop playsinline></video>
+            <div class="preview-placeholder" id="videoPlaceholder">
+              <span style="font-size: 40px;">🎬</span>
+              <span>Pilih atau upload video untuk melihat preview</span>
+            </div>
+          </div>
+
+          <!-- Progress bar -->
+          <div class="progress-card" id="progressCard">
+            <div class="progress-status">
+              <span id="progressMsg">Memproses...</span>
+              <span id="progressPct">0%</span>
+            </div>
+            <div class="progress-bar-bg">
+              <div class="progress-bar-fill" id="progressBar"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Analysis & Quality Report Card -->
+        <div class="card" id="analysisCard" style="display: none;">
+          <div class="card-title">📊 Analisis Video & Karakteristik Audio</div>
+          <div class="metric-grid" id="metricsGrid">
+            <!-- Dynamically populated -->
+          </div>
+
+          <div class="card-title" style="margin-top: 20px;">🎯 Smart Loop Point Candidates</div>
+          <table class="candidate-table" id="candidateTable">
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Window (Start ➔ End)</th>
+                <th>Visual Sim</th>
+                <th>Motion Cont</th>
+                <th>Brightness</th>
+                <th>Adaptive XFade</th>
+                <th>Overall</th>
+              </tr>
+            </thead>
+            <tbody id="candidateTbody">
+            </tbody>
+          </table>
+
+          <div class="scorecard" id="scorecard">
+            <div class="scorecard-header">
+              <div>
+                <span style="font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase;">Seamless Quality Score</span>
+                <div class="score-stars" id="scoreStars">★★★★★</div>
+              </div>
+              <div class="score-val" id="scoreVal">95%</div>
+            </div>
+            <div id="scoreDetails" style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.6;"></div>
+            <div id="scoreWarnings" style="margin-top: 8px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Controls & Render Settings -->
+      <div class="sidebar-column">
+        <div class="card">
+          <div class="card-title">⚙️ Pengaturan Engine</div>
+
+          <!-- Target Duration -->
+          <div class="form-group">
+            <label class="form-label">Target Durasi Output</label>
+            <select class="form-select" id="targetDuration">
+              <option value="60">1 Menit (Testing Cepat)</option>
+              <option value="300">5 Menit</option>
+              <option value="900">15 Menit</option>
+              <option value="1800">30 Menit</option>
+              <option value="3600" selected>1 Jam (Standard Ambience)</option>
+              <option value="7200">2 Jam</option>
+              <option value="custom">Custom (detik)...</option>
+            </select>
+            <input type="number" class="form-input" id="customDuration" placeholder="Detik (misal: 3600)" style="display: none; margin-top: 6px;">
+          </div>
+
+          <!-- Loop Mode -->
+          <div class="form-group">
+            <label class="form-label">Loop Mode</label>
+            <select class="form-select" id="loopMode">
+              <option value="auto" selected>Auto (Pilihan Otomatis Engine)</option>
+              <option value="crossfade">Crossfade (Overlap Blending)</option>
+              <option value="ping_pong">Ping-Pong (Forward ⇄ Reverse)</option>
+              <option value="hybrid">Hybrid (Motion Matching + Fade)</option>
+            </select>
+          </div>
+
+          <!-- Video Crossfade duration -->
+          <div class="form-group">
+            <div style="display: flex; justify-content: space-between;">
+              <label class="form-label">Video Crossfade</label>
+              <span id="crossfadeVal" style="font-size: 0.8rem; color: var(--accent-cyan);">Auto Adaptif</span>
+            </div>
+            <input type="range" id="crossfadeSlider" min="0" max="5.0" step="0.1" value="0" style="width: 100%;">
+          </div>
+
+          <!-- Audio Crossfade duration -->
+          <div class="form-group">
+            <div style="display: flex; justify-content: space-between;">
+              <label class="form-label">Audio Crossfade</label>
+              <span id="audioCrossfadeVal" style="font-size: 0.8rem; color: var(--accent-cyan);">2.0 s (Rekomendasi Ambience)</span>
+            </div>
+            <input type="range" id="audioCrossfadeSlider" min="0.5" max="4.0" step="0.1" value="2.0" style="width: 100%;">
+          </div>
+
+          <!-- Toggles -->
+          <div style="margin-top: 20px;">
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Smart Loop Point</div>
+                <div class="toggle-desc">Pindai kesamaan visual frame terbaik</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="toggleSmartLoop" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Motion Continuity</div>
+                <div class="toggle-desc">Kompensasi arah pergerakan objek</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="toggleMotion" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Color & Brightness Match</div>
+                <div class="toggle-desc">Cegah kedip/perubahan cahaya tiba-tiba</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="toggleColorMatch" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Audio Seamless Loop</div>
+                <div class="toggle-desc">Equal-power crossfade tanpa celah</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="toggleAudioLoop" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Zero Crossing Detection</div>
+                <div class="toggle-desc">Cari titik nol waveform (bebas klik/pop)</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="toggleZeroCrossing" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Loudness Normalization</div>
+                <div class="toggle-desc">Target stabil -18 LUFS + True-Peak Limiter</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="toggleLoudnorm" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Ambient Randomization</div>
+                <div class="toggle-desc">Variasi mikro organik untuk suara hujan/angin</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="toggleRandomize">
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Hardware Acceleration</div>
+                <div class="toggle-desc">Akselerasi GPU NVENC RTX 2070 Super</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="toggleHW" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Buttons -->
+          <div class="btn-row" style="flex-direction: column;">
+            <button class="btn btn-secondary" id="btnAnalyze" onclick="analyzeVideo()" disabled>
+              🔍 Analyze & Smart Loop
+            </button>
+            <button class="btn btn-secondary" id="btnPreview" onclick="generatePreview()" disabled>
+              ▶ Preview Loop (A/B Test)
+            </button>
+            <button class="btn btn-primary" id="btnRender" onclick="renderFinalVideo()" disabled>
+              🚀 Render Final Video
+            </button>
+          </div>
+
+          <!-- Download result container -->
+          <div id="downloadContainer" style="margin-top: 16px; display: none;">
+            <a id="downloadLink" href="#" download class="btn btn-primary" style="background: var(--accent-green);">
+              💾 Download Video Final
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
